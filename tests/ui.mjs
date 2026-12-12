@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({channel:'chrome',headless:true})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-lcd-text','--font-render-hinting=none']})
 const page=await browser.newPage({viewport:{width:1440,height:930}})
 const errors=[]
 page.on('pageerror',e=>errors.push(e.stack))
@@ -27,4 +27,5 @@ for(const id of ids){
 }
 console.log(errors);await browser.close()
 assert.equal(errors.length,0)
+
 

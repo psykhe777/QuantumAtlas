@@ -1,3 +1,4 @@
+import {prepare,snapshot,switchPreset} from './editor'
 import katex from 'katex'
 import {labs,initial} from './labs'
 import {icon} from './icons'
@@ -22,7 +23,7 @@ document.body.innerHTML=`<aside><div class="brand"><svg width="36" height="36" v
 let lab:Lab,p:Params,f=0,end=600,seed=1,custom:number[],yaw=0,pitch=0,zoom=1,playing=false,tab=0,result:Result,dirty=true
 const field=$<HTMLCanvasElement>('#field'),graph=$<HTMLCanvasElement>('#graph'),seek=$<HTMLInputElement>('#seek')
 function fit(){yaw=.60;pitch=.29;zoom=1;dirty=true}
-function run(v:boolean){playing=v;$('#play').innerHTML=icon(v?'pause':'play')}
+function run(v:boolean){playing=v;carry=0;$('#play').innerHTML=icon(v?'pause':'play')}
 function setup(id:number,obj?:any){
  lab=labs.find(l=>l.id===id)??labs[0];run(false);fit();tab=0
  p={view:0};lab.controls.forEach(([k,,v])=>p[k]=v)
@@ -43,7 +44,7 @@ function setup(id:number,obj?:any){
  $('#views').innerHTML=lab.views.map((v,i)=>'<button data-v="'+i+'">'+v+'</button>').join('')
  all('[data-v]').forEach(b=>b.onclick=()=>{p.view=+b.dataset.v!;controls();dirty=true})
  seek.max=String(end);$('#extension').replaceChildren()
- controls();lesson();dirty=true;window.scrollTo(0,0)
+ if(lab.id===11)prepare(p,obj?.steps,()=>move(end));controls();lesson();dirty=true;window.scrollTo(0,0)
 }
 function controls(){
  all('[data-v]').forEach(b=>b.classList.toggle('on',p.view===+b.dataset.v!))
@@ -51,7 +52,7 @@ function controls(){
  $('#actions').innerHTML=lab.action?'<button id="measure">'+lab.action+'</button>':''
  if(lab.action)$('#measure').onclick=()=>{seed=(Math.random()*4294967296)>>>0;run(false);f=end;dirty=true}
  const inputs=all('[data-k]') as HTMLInputElement[]
- inputs.forEach(el=>el.oninput=()=>{p[el.dataset.k!]=+el.value;lab.adjust?.(p);sync();dirty=true})
+ inputs.forEach(el=>el.oninput=()=>{p[el.dataset.k!]=+el.value;lab.adjust?.(p);if(el.dataset.k==='preset')switchPreset(p);sync();dirty=true})
  sync()
 }
 function track(el:HTMLInputElement){el.style.setProperty('--fill',(100*(+el.value-Number(el.min))/(Number(el.max)-Number(el.min)))+'%')}
@@ -89,7 +90,7 @@ function paint(){
 let last=0,carry=0
 function frame(now:number){
  if(playing&&now-last>=30){
- carry+=Math.min(100,now-last)*.04*parseFloat($<HTMLSelectElement>('#speed').value)
+ carry+=Math.min(100,now-last)*(lab.id===11?.002:.04)*parseFloat($<HTMLSelectElement>('#speed').value)
  f=Math.min(end,f+Math.floor(carry));carry%=1;last=now;dirty=true
  if(f===end)run(false)
  }
@@ -138,7 +139,7 @@ field.onwheel=e=>{if(lab.three){e.preventDefault();zoom=clamp(zoom*Math.exp(-e.d
 function download(blob:Blob,ext:string){
  const a=document.createElement('a');a.download='Atlas-'+lab.id+'-'+f+ext;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
-$('#save').onclick=()=>download(new Blob([JSON.stringify({app:'Atlas1',id:lab.id,p,custom,f,seed,yaw,pitch,zoom})]),'.json')
+$('#save').onclick=()=>download(new Blob([JSON.stringify({app:'Atlas1',steps:lab.id===11?snapshot():undefined,id:lab.id,p,custom,f,seed,yaw,pitch,zoom})]),'.json')
 $('#load').onclick=()=>$('#file').click()
 $<HTMLInputElement>('#file').onchange=async function(){
  const el=$<HTMLInputElement>('#file'),file=el.files?.[0];if(!file)return
@@ -158,5 +159,6 @@ $('#snap').onclick=()=>{
  out.toBlob(b=>download(b!,'.png'))
 }
 setup(Number(location.hash.slice(1))||initial);requestAnimationFrame(frame)
+
 
 
